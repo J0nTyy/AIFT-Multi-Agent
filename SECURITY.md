@@ -29,4 +29,14 @@ AIFT is a single-user forensic application for a controlled analysis machine. It
 
 Security regressions cover Host/Origin/peer rejection, GUI CSRF, local automation access, MCP transport restrictions, ignored Dissect configuration, parser compatibility, capacity races/cancellation, CSV growth/limits, provider privacy and offline behavior. The real browser smoke exercises settings, plan review, SSE analysis and report export under the content policy.
 
+Verification snapshot, **2026-12-04**:
+
+- The reviewed first-party code showed no deliberate malware, trojan, persistence mechanism, covert upload destination or model-driven command execution. Windows Defender reported no threats in the tracked-source archive for hardening commit `b2a2ffd`.
+- Python 3.13: 3,094 tests and 161 subtests passed; eight skipped, including a POSIX-only permissions check on Windows. Coverage was 89.91%. GitHub also passed the Python suite on 3.10, 3.11, 3.12 and 3.13, and the real MCP stdio smoke test.
+- JavaScript: 553 tests across 13 suites passed, with 90.42% line coverage. Real headless Edge checks passed the analysis workflow, report export, privacy settings and browser request protections.
+- pip-audit checked all 119 installed Python distributions without skips and found zero known advisory entries. npm audit found zero known vulnerabilities, including development dependencies. The npm lockfile was also checked with a fresh Node 22/npm 10 install to match CI.
+- Bandit scanned 33,461 production Python lines with no scan errors or high-severity findings. Its three medium findings were reviewed: escaped HTML wrappers and a fixed HTTPS update endpoint. These static checks do not exercise every execution path.
+
+These checks used synthetic inputs and mocked model responses. They did not validate a real Ollama installation, downloaded models, confidential evidence or the deployment VM. Recheck dependencies after installation in that VM.
+
 The dependency audit workflow runs after manifest/lock changes, weekly, and manually. It sends package identifiers and versions to advisory services, not evidence or local credentials. Audit results are evidence of the specific checks performed, not a blanket certification that the application is safe for every sensitive environment.
