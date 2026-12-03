@@ -231,6 +231,7 @@ class ReportGenerator:
             "image_sections": image_sections,
             "cross_image_summary": cross_image_summary,
             "processing_notes": normalized_inputs.processing_notes,
+            "agent_team": dict(analysis.get("multi_agent") or {}),
         }
 
         rendered = self.template.render(**render_context)

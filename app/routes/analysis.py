@@ -97,6 +97,7 @@ def start_analysis(case_id: str) -> tuple[Response, int]:
     if not isinstance(payload, dict):
         return error_response("Request body must be a JSON object.", 400)
     prompt = str(payload.get("prompt", "")).strip()
+    config_snapshot = copy.deepcopy(current_app.config.get("AIFT_CONFIG", {}))
 
     # The canonical analysis input is image-scoped.  The request may
     # provide an explicit ``images`` list, otherwise it is rebuilt from
@@ -148,6 +149,20 @@ def start_analysis(case_id: str) -> tuple[Response, int]:
                 400,
             )
 
+        if config_snapshot.get("ai", {}).get("multi_agent", {}).get("enabled"):
+            from .agent_analysis import case_analysis_images, validate_reviewed_plan
+
+            try:
+                plan_images = case_analysis_images(case_snapshot_for_validation, images_payload)
+                config_snapshot["_execution_plan"] = validate_reviewed_plan(
+                    case_snapshot_for_validation, payload.get("execution_plan"),
+                    config_snapshot, plan_images, prompt,
+                )
+            except ValueError as exc:
+                return error_response(str(exc), 409)
+        elif payload.get("execution_plan") is not None:
+            return error_response("The agent team is disabled. Enable it and generate a new plan.", 409)
+
         case_dir = case["case_dir"]
         analysis_date_range = case.get("analysis_date_range")
         audit_logger = case["audit"]
@@ -188,7 +203,6 @@ def start_analysis(case_id: str) -> tuple[Response, int]:
     # the worker only ever runs the analysis task itself.
     try:
         total_artifact_count = sum(len(img.get("artifacts", [])) for img in images_payload)
-        config_snapshot = copy.deepcopy(current_app.config.get("AIFT_CONFIG", {}))
 
         def fail_analysis_startup(startup_error: Exception) -> None:
             """Record a startup failure and restore a retryable case state.

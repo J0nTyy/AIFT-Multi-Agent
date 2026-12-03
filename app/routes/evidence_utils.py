@@ -136,6 +136,7 @@ def clear_analysis_outputs(
                     case["analysis_results"] = {}
                 if remove_prompt:
                     case["investigation_context"] = ""
+                    case.pop("analysis_plan", None)
         except Exception:
             LOGGER.warning("Failed to clear in-memory analysis output state.", exc_info=True)
 

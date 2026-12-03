@@ -24,6 +24,7 @@ describe("shared frontend harness", () => {
       "js/analysis.js",
       "js/chat.js",
       "js/settings.js",
+      "js/multi_agent.js",
       "app.js",
     ]);
   });
@@ -36,6 +37,15 @@ describe("shared frontend harness", () => {
     expect(() => A.requireModules(["setupSettings", "setupHelpTooltips"])).toThrow(
       /missing module exports: .*setupSettings.*setupHelpTooltips/
     );
+  });
+
+  test("a repeated DOMContentLoaded does not attach duplicate app handlers", () => {
+    const A = setupAift();
+    const setup = jest.spyOn(A, "setupMultiAgent");
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+    expect(setup).not.toHaveBeenCalled();
+    mustGet("add-team-worker").click();
+    expect(mustGet("team-workers").children).toHaveLength(1);
   });
 
   test("required DOM helper fails clearly", () => {

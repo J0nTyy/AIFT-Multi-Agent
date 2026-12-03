@@ -580,6 +580,7 @@ class FakeAnalyzer:
         progress_callback: object | None = None,
         cancel_check: object | None = None,
         analysis_date_range: tuple[str, str] | None = None,
+        execution_plan: dict[str, object] | None = None,
     ) -> dict[str, object]:
         """Return fake image-scoped findings for route-level tests.
 
@@ -590,11 +591,12 @@ class FakeAnalyzer:
             progress_callback: Optional callable invoked per artifact.
             cancel_check: Ignored.
             analysis_date_range: Ignored.
+            execution_plan: Ignored reviewed coordinator plan.
 
         Returns:
             Canonical image-scoped analysis output.
         """
-        del investigation_context, cancel_check, analysis_date_range
+        del investigation_context, cancel_check, analysis_date_range, execution_plan
         FakeAnalyzer.last_artifact_keys = [
             str(artifact)
             for image in images

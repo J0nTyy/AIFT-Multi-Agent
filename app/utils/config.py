@@ -98,6 +98,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "attach_csv_as_file": True,
             "request_timeout_seconds": 3600,
         },
+        "multi_agent": {
+            "enabled": False,
+            "max_parallel_agents": 2,
+            "coordinator": {
+                "id": "coordinator", "name": "Coordinator", "provider": "local",
+                "model": "", "context_window": 32768,
+            },
+            "agents": [],
+        },
     },
     "server": {
         "port": 5000,
@@ -366,6 +375,9 @@ def validate_config(config: dict[str, Any]) -> list[str]:
                 f"evidence.large_file_threshold_mb: must be a non-negative number (0 = unlimited), got {threshold!r}"
             )
 
+    from ..analyzer.agent_config import validate_agent_config
+
+    errors.extend(validate_agent_config(config))
     return errors
 
 

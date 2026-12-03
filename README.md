@@ -7,6 +7,8 @@
 
 # AIFT - AI Forensic Triage V2.0
 
+This repository is a modified version of [FlipForensics/AIFT](https://github.com/FlipForensics/AIFT), with coordinator-led multi-agent analysis using Ollama and cloud models. See [multi-agent setup](#multi-agent-analysis-with-ollama-and-cloud-models) below. The original project's attribution and AGPL-3.0 license are retained.
+
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Python 3.10–3.13](https://img.shields.io/badge/python-3.10--3.13-blue)](https://www.python.org/downloads/)
 [![Latest release](https://img.shields.io/github/v/release/FlipForensics/AIFT)](https://github.com/FlipForensics/AIFT/releases)
@@ -96,8 +98,12 @@ All interfaces share the same core pipeline: evidence discovery, hashing, parsin
 Python 3.10 through 3.13 is required (3.14+ is currently unsupported because of upstream `dissect.target` compatibility). A virtual environment is recommended.
 
 ```bash
-git clone https://github.com/FlipForensics/AIFT.git
-cd AIFT
+git clone https://github.com/J0nTyy/AIFT-Multi-Agent.git
+cd AIFT-Multi-Agent
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Activate the environment for your platform before installing dependencies.
 python -m pip install -r requirements.txt
 ```
 
@@ -114,6 +120,30 @@ AIFT opens the configured local URL (`http://127.0.0.1:5000` by default) and cre
 Configure a provider in the GUI settings or in `config/config.yaml` (created on first run).
 
 Local models use an OpenAI-compatible endpoint, for example `http://localhost:11434/v1`.
+
+---
+
+## Multi-agent analysis with Ollama and cloud models
+
+In **Settings**, enable **Agent team**, choose a coordinator, and add up to eight workers. Each entry has a provider, exact model name, context window, and (for workers) a description of its capabilities. The coordinator uses those descriptions and the investigation prompt to assign artifact-specific tasks; model names alone do not establish forensic capability.
+
+For Ollama, configure the **Local Endpoint** URL on the machine running AIFT, then select **Load installed Ollama models**. Both `http://localhost:11434` and `http://localhost:11434/v1` work. If Ollama runs on a different host, use that server's reachable URL. Model names can also be entered manually. AIFT discovers installed models but does not download them. Team inference uses Ollama's native chat API with the context window you configure; choose a value the model and your hardware support.
+
+Workers and the coordinator can use Ollama, Claude, OpenAI, or Kimi in the same team. Cloud agents inherit their provider's existing API key and connection settings. Evidence assigned to a cloud worker is sent to that provider; a cloud coordinator receives the investigation prompt/artifact inventory for planning and worker findings for synthesis and follow-up chat.
+
+After parsing, in **Step 4: Analysis**:
+
+1. Enter the investigation prompt and select **Generate Plan**.
+2. Review each image/artifact task, its assigned agent, objective, and assignment rationale. You can change the assigned worker and objective.
+3. Select **Run Reviewed Plan**. Workers analyze their assigned artifacts; the coordinator synthesizes per-system summaries and cross-system correlations.
+
+The concurrency limit is configurable from one to four tasks (default two). Ollama may queue requests according to available memory; increasing concurrency is not always faster. Each worker retains independent context/token budgets and the existing CSV chunking, source references, and citation checks. Progress, reports, JSON output, and audit logs identify the models and tasks used. Failures remain explicit data gaps; if every worker fails, the run fails instead of generating a successful report.
+
+Changing the prompt, parsed inputs, date range, or team configuration requires a fresh plan. Parse-only artifacts are excluded. Cancellation is cooperative: streamed work checks for cancellation, while some existing chunk/synthesis requests may finish their current call before stopping.
+
+CLI, REST automation, and MCP use the saved team configuration too. Because these interfaces are headless, they **generate and execute their plan automatically**; the browser workflow requires review. Disable **Agent team** to return to the original single-model workflow.
+
+See the official [Ollama chat API](https://docs.ollama.com/api/chat) and [model metadata API](https://docs.ollama.com/api-reference/show-model-details) for server capabilities.
 
 ---
 

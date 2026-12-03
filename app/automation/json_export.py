@@ -95,6 +95,9 @@ def _build_artifact_entry(finding: dict[str, Any]) -> dict[str, Any]:
         "metadata": dict(finding.get("metadata") or {}),
         "hash_status": finding.get("hash_status", ""),
     }
+    for key in ("agent_id", "agent_name", "provider", "task_id", "task_objective"):
+        if key in finding:
+            entry[key] = _stringify(finding[key])
     if "citation_warnings" in finding:
         citation_warnings = finding.get("citation_warnings") or []
         if isinstance(citation_warnings, list):
@@ -240,6 +243,10 @@ def export_json_report(
         "audit_trail": audit_trail,
         "disclaimer": DISCLAIMER_TEXT,
     }
+
+    if isinstance(analysis.get("multi_agent"), dict):
+        report["analysis"]["multi_agent"] = analysis["multi_agent"]
+        report["report_metadata"]["analysis_mode"] = "multi_agent"
 
     # Atomic write via temp file.
     output_path = Path(output_path)

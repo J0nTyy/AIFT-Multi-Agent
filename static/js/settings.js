@@ -180,6 +180,7 @@
     applyAdvancedSettings(s);
     fillProviderFields();
     syncProviderFields();
+    if (A.applyMultiAgentSettings) A.applyMultiAgentSettings(s);
   }
 
   /** Populate the advanced-tab settings fields from a settings object. @param {Object} s */
@@ -319,6 +320,8 @@
     if (el.setAttachKimi) base.ai.kimi.attach_csv_as_file = !!el.setAttachKimi.checked;
     if (el.setAttachLocal) base.ai.local.attach_csv_as_file = !!el.setAttachLocal.checked;
 
+    if (A.buildMultiAgentSettings) base.ai.multi_agent = A.buildMultiAgentSettings();
+
     return base;
   }
 
@@ -390,9 +393,9 @@
     const ai = A.obj(s.ai);
     const p = A.normProvider(String(ai.provider || ""));
     const model = String(A.obj(ai[p]).model || "");
-    if (!p) return A.setProvider("Not configured");
-    const label = A.prettyProvider(p);
+    const label = p ? A.prettyProvider(p) : "Not configured";
     A.setProvider(model ? `${label} (${model})` : label);
+    if (A.syncMultiAgentControls) A.syncMultiAgentControls();
   }
 
   // ── Connection test ────────────────────────────────────────────────────────

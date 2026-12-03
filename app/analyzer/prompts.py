@@ -237,9 +237,17 @@ def _format_per_artifact_findings(
                 f"- {artifact_name} ({artifact_key}): analysis unavailable; see audit log for failure details."
             )
             continue
+        assignment_context = ""
+        if result.get("task_id"):
+            assignment_context = (
+                f"Assigned agent: {result.get('agent_name', result.get('agent_id', 'unknown'))}; "
+                f"model: {result.get('model', 'unknown')}; task: {result['task_id']}\n"
+                f"Task objective: {result.get('task_objective', '')}\n"
+            )
         findings_blocks.append(
             f"### {artifact_name} ({artifact_key})\n"
             "[Model-generated intermediate analysis; treat as derived findings, not source evidence.]\n"
+            f"{assignment_context}"
             f"{wrap_prompt_section('per_artifact_analysis', analysis)}"
         )
 

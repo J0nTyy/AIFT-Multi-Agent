@@ -335,6 +335,9 @@ def run_chat(case_id: str, message: str, config_snapshot: dict[str, Any]) -> Non
         return
 
     try:
+        from ..analyzer.agent_config import coordinator_config
+
+        config_snapshot = coordinator_config(config_snapshot)
         chat_max_tokens = resolve_chat_max_tokens(config_snapshot)
     except ValueError as error:
         message_text = str(error)

@@ -747,6 +747,10 @@
                       <span class="pill {{ finding.confidence_class }}">{{ finding.confidence_label }}</span>
                     </summary>
                     <div class="artifact-content">
+                      {% if finding.agent_id %}
+                      <p><strong>Analysis agent:</strong> {{ finding.agent_name }} ({{ finding.provider }} / {{ finding.model }})</p>
+                      <p><strong>Assigned task:</strong> {{ finding.task_objective }}</p>
+                      {% endif %}
                       <div class="artifact-meta">
                         <div class="meta-item">
                           <strong>Record Count</strong>
@@ -810,6 +814,10 @@
                 <span class="pill {{ finding.confidence_class }}">{{ finding.confidence_label }}</span>
               </summary>
               <div class="artifact-content">
+                {% if finding.agent_id %}
+                <p><strong>Analysis agent:</strong> {{ finding.agent_name }} ({{ finding.provider }} / {{ finding.model }})</p>
+                <p><strong>Assigned task:</strong> {{ finding.task_objective }}</p>
+                {% endif %}
                 <div class="artifact-meta">
                   <div class="meta-item">
                     <strong>Record Count</strong>
@@ -851,6 +859,22 @@
         </div>
       {% else %}
         <div class="content-block"><span class="empty-value">No per-artifact findings were provided.</span></div>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if agent_team %}
+    <section class="panel">
+      <h2>Analysis Team</h2>
+      <p>Coordinator: {{ agent_team.coordinator.name }} &mdash; {{ agent_team.coordinator.provider }} / {{ agent_team.coordinator.model }}.</p>
+      <p>Maximum parallel tasks: {{ agent_team.max_parallel_agents }}. Each artifact finding identifies its assigned worker; the coordinator synthesized the summaries.</p>
+      {% if agent_team.agents %}
+      <table class="key-point-table">
+        <thead><tr><th>Agent</th><th>Provider / model</th><th>Capabilities</th></tr></thead>
+        <tbody>{% for agent in agent_team.agents %}
+          <tr><td>{{ agent.name }}</td><td>{{ agent.provider }} / {{ agent.model }}</td><td>{{ agent.capabilities }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
       {% endif %}
     </section>
     {% endif %}

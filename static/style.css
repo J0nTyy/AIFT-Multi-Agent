@@ -2084,6 +2084,57 @@ details > :not(summary) {
 }
 
 /* ==========================================================================
+   Agent team settings and reviewed plans
+   ========================================================================== */
+.agent-team-panel {
+  min-width: 0;
+  max-width: 100%;
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+#analysis-form { min-width: 0; max-width: 100%; grid-template-columns: minmax(0, 1fr); }
+#analysis-form > *, #agent-team-body, #agent-plan-review { min-width: 0; max-width: 100%; }
+#provider-indicator, #agent-team-roster, .agent-team-members { overflow-wrap: anywhere; }
+
+.agent-team-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.agent-team-heading h3 { margin: 0; }
+.agent-team-members { padding-left: var(--space-5); font-size: 0.9rem; }
+.agent-team-members p { margin: var(--space-1) 0 var(--space-2); }
+.agent-team-enable { display: block; margin-bottom: var(--space-3); }
+.agent-team-settings { margin-top: var(--space-4); }
+.agent-team-settings h4 { margin: var(--space-4) 0 var(--space-2); }
+.agent-team-settings p, .agent-task-reason { font-size: 0.85rem; }
+.team-agent-card { margin: var(--space-2) 0 var(--space-3); padding: var(--space-3); min-width: 0; }
+.team-agent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.team-agent-field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); min-width: 0; }
+.team-agent-field input, .team-agent-field select, .team-agent-field textarea { width: 100%; min-width: 0; }
+#agent-plan-review { margin-top: var(--space-4); }
+.agent-plan-scroll { min-width: 0; max-width: 100%; width: 100%; overflow-x: auto; }
+.agent-plan-table { width: 100%; min-width: 42rem; table-layout: fixed; }
+.agent-plan-table th:first-child { width: 22%; }
+.agent-plan-table th:nth-child(2) { width: 25%; }
+.agent-plan-table td { vertical-align: top; overflow-wrap: anywhere; }
+.agent-plan-table select, .agent-plan-table textarea { width: 100%; }
+.agent-task-reason { margin-top: var(--space-2); }
+.agent-task-statuses { list-style: none; margin: 0; padding: 0; }
+.agent-task-statuses li { border-bottom: 1px solid var(--border); padding: var(--space-2) 0; overflow-wrap: anywhere; }
+.agent-task-statuses li:last-child { border-bottom: 0; }
+.agent-task-state { display: inline-block; margin-left: var(--space-3); color: var(--accent-text); }
+.agent-task-statuses p { margin: var(--space-1) 0 0; }
+@media (max-width: 640px) { .team-agent-grid { grid-template-columns: 1fr; } }
+
+/* ==========================================================================
    Toast Notifications
    ========================================================================== */
 #aift-toast-container {

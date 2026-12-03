@@ -14,7 +14,7 @@
   const A = window.AIFT;
   const { st, el, q } = A;
 
-  document.addEventListener("DOMContentLoaded", init);
+  document.addEventListener("DOMContentLoaded", init, { once: true });
 
   /** Initialise the application: cache DOM, wire wizard, set up all modules. */
   function init() {
@@ -26,6 +26,7 @@
       "setupAnalysis",
       "setupResults",
       "setupSettings",
+      "setupMultiAgent",
       "setupHelpTooltips",
       "resetParseState",
       "resetAnalysisState",
@@ -42,6 +43,7 @@
     A.setupAnalysis();
     A.setupResults();
     A.setupSettings();
+    A.setupMultiAgent();
     A.setupHelpTooltips();
     resetCaseUi();
     showStep(1);
@@ -55,6 +57,7 @@
       A.closeParseSse();
       A.closeAnalysisSse();
       A.closeChatSse();
+      A.cancelAgentPlanning();
     });
   }
 
@@ -276,6 +279,7 @@
       if (blocked) i.title = navBlockReason(n);
       else i.removeAttribute("title");
     });
+    if (A.syncMultiAgentControls) A.syncMultiAgentControls();
   }
 
   /**
@@ -305,6 +309,7 @@
     });
     updateNav();
     syncEvidenceBanner();
+    if (A.syncMultiAgentControls) A.syncMultiAgentControls();
     if (st.step === 5 && priorStep !== 5) {
       A.loadChatHistory().catch((e) => A.setMsg(el.resultsMsg, `Unable to load chat history: ${e.message}`, "error"));
     }

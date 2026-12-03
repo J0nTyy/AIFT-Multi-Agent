@@ -38,6 +38,7 @@ REQUIRED_SCRIPT_ORDER = (
     "js/analysis.js",
     "js/chat.js",
     "js/settings.js",
+    "js/multi_agent.js",
     "app.js",
 )
 """Production frontend scripts in dependency order."""

@@ -141,6 +141,20 @@ def _create_local_provider(ai_config: dict[str, Any]) -> AIProvider:
     local_config = ai_config.get("local", {})
     if not isinstance(local_config, dict):
         raise ValueError("Invalid configuration: `ai.local` must be a dictionary.")
+    if str(local_config.get("transport", "")).strip().lower() == "ollama":
+        from .ollama_provider import OllamaProvider
+
+        return OllamaProvider(
+            base_url=str(local_config.get("base_url", DEFAULT_LOCAL_BASE_URL)),
+            model=str(local_config.get("model", DEFAULT_LOCAL_MODEL)),
+            api_key=_normalize_api_key_value(local_config.get("api_key", "")),
+            context_window=local_config.get("context_window", 32768),
+            request_timeout_seconds=_resolve_timeout_seconds(
+                local_config.get("request_timeout_seconds", DEFAULT_LOCAL_REQUEST_TIMEOUT_SECONDS),
+                DEFAULT_LOCAL_REQUEST_TIMEOUT_SECONDS,
+            ),
+            keep_alive=local_config.get("keep_alive", "5m"),
+        )
     return LocalProvider(
         base_url=str(local_config.get("base_url", DEFAULT_LOCAL_BASE_URL)),
         model=str(local_config.get("model", DEFAULT_LOCAL_MODEL)),

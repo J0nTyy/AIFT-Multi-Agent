@@ -588,6 +588,10 @@ def _make_analysis_progress_callback(
         else:
             return
 
+        if status == "agent_task":
+            emit_progress(ANALYSIS_PROGRESS, case_id, {**result, "type": "agent_task"})
+            return
+
         if not emit_summary_events and artifact_key.startswith("summary_"):
             return
         if not include_image_context:
@@ -852,12 +856,16 @@ def run_multi_image_analysis_task(
             if dr_start and dr_end:
                 date_range_tuple = (dr_start, dr_end)
 
+        agent_kwargs = {}
+        if config_snapshot.get("ai", {}).get("multi_agent", {}).get("enabled"):
+            agent_kwargs["execution_plan"] = config_snapshot.get("_execution_plan")
         output = analyzer.run_multi_image_analysis(
             images=images,
             investigation_context=prompt,
             progress_callback=_analysis_progress,
             cancel_check=(lambda: cancel_event.is_set()) if cancel_event is not None else None,
             analysis_date_range=date_range_tuple,
+            **agent_kwargs,
         )
 
         # Attach skipped image information so the report can mention them.

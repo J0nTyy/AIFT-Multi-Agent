@@ -1382,6 +1382,9 @@ def normalize_per_artifact_findings(
                 normalized[key] = metadata.get(key)
         if "model" in finding:
             normalized["model"] = finding.get("model", "")
+        for key in ("agent_id", "agent_name", "provider", "task_id", "task_objective"):
+            if key in finding:
+                normalized[key] = stringify(finding[key])
         findings.append(normalized)
 
     return findings

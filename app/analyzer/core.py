@@ -30,6 +30,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 from ..ai_providers import AIProviderError, create_provider
 from ..ai_providers.utils import _inline_attachment_data_into_prompt
+from .agent_config import coordinator_config, multi_agent_enabled
 from .cancellation import AnalysisCancelledError as _AnalysisCancelledError, raise_if_cancelled
 from .chunking import analyze_artifact_chunked, find_csv_section_anchor, split_csv_and_suffix
 from .citations import match_column_name, timestamp_found_in_csv, timestamp_lookup_keys, validate_citations
@@ -320,7 +321,7 @@ class ForensicAnalyzer:
 
         self.case_dir = Path(case_dir) if case_dir is not None and not isinstance(case_dir, Mapping) else None
         self.logger = LOGGER
-        self.config = dict(config) if isinstance(config, Mapping) else {}
+        self.config = coordinator_config(config) if isinstance(config, Mapping) else {}
         self.audit_logger = audit_logger
         self.artifact_csv_paths: dict[str, Path | list[Path]] = {}
         for artifact_key, csv_path in (artifact_csv_paths or {}).items():
@@ -2008,6 +2009,7 @@ class ForensicAnalyzer:
         progress_callback: Any | None = None,
         cancel_check: Any | None = None,
         analysis_date_range: tuple[str, str] | None = None,
+        execution_plan: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Run the multi-image analysis pipeline across one or more images.
 
@@ -2035,6 +2037,11 @@ class ForensicAnalyzer:
             analysis_date_range: Optional ``(start_date, end_date)`` tuple
                 for date-range filtering, matching the single-image path
                 convention.
+            execution_plan: Reviewed coordinator plan for an enabled agent team.
+                If omitted, headless team runs generate their plan automatically.
+            execution_plan: Reviewed multi-agent plan. When multi-agent mode
+                is enabled and omitted, headless execution generates a plan
+                automatically; GUI routes require a reviewed plan.
 
         Returns:
             A dict with ``images``, ``cross_image_summary``,
@@ -2052,6 +2059,14 @@ class ForensicAnalyzer:
 
         self._analysis_input_csv_paths.clear()
         self._analysis_prep_metadata.clear()
+        if multi_agent_enabled(self.config):
+            from .multi_agent import run_multi_agent_analysis
+
+            return run_multi_agent_analysis(
+                analyzer=self, images=images, investigation_context=investigation_context,
+                progress_callback=progress_callback, cancel_check=cancel_check,
+                analysis_date_range=analysis_date_range, execution_plan=execution_plan,
+            )
         return run_multi_image_analysis(
             analyzer=self,
             images=images,

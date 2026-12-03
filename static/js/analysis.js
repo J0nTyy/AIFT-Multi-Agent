@@ -87,10 +87,18 @@
     }
     if (st.analysis.run) return A.setMsg(el.analysisMsg, "Analysis is already running.", "error");
 
+    let executionPlan = null;
+    try {
+      if (A.reviewedExecutionPlan) executionPlan = A.reviewedExecutionPlan();
+    } catch (error) {
+      A.setMsg(el.analysisMsg, error.message, "error");
+      return;
+    }
+
     if (st.analysis.cancelPending) {
       await st.analysis.cancelPending;
     }
-    resetAnalysisState();
+    resetAnalysisState({ preserveTeamPlan: !!executionPlan });
     const owner = A.newRunOwner(caseId, "analysis");
     st.analysis.owner = owner;
     st.analysis.run = true;
@@ -99,9 +107,11 @@
     A.clearMsg(el.resultsMsg);
     if (el.runBtn) el.runBtn.disabled = true;
     if (el.cancelAnalysis) el.cancelAnalysis.hidden = false;
+    if (A.syncMultiAgentControls) A.syncMultiAgentControls();
 
     // Build the request body.
     const body = { prompt: A.val(el.prompt) };
+    if (executionPlan) body.execution_plan = executionPlan;
     const isMulti = A.isMultiImage && A.isMultiImage();
     if (isMulti) {
       const selections = parsedMultiImageSelectionsForAnalysis();
@@ -133,6 +143,7 @@
       A.setMsg(el.analysisMsg, `Failed to start analysis: ${e.message}`, "error");
     } finally {
       A.updateNav();
+      if (A.syncMultiAgentControls) A.syncMultiAgentControls();
     }
   }
 
@@ -184,7 +195,20 @@
   /** Dispatch a single analysis SSE event to the appropriate UI handler. */
   function onAnalysisEvent(p, owner = null) {
     if (!A.isRunOwnerCurrent(st.analysis, owner)) return;
+    try {
+      dispatchAnalysisEvent(p, owner);
+    } finally {
+      if (A.syncMultiAgentControls) A.syncMultiAgentControls();
+    }
+  }
+
+  function dispatchAnalysisEvent(p, owner = null) {
+    if (!A.isRunOwnerCurrent(st.analysis, owner)) return;
     const t = String(p.type || "");
+    if (t === "agent_task") {
+      if (A.onAgentTask) A.onAgentTask(p);
+      return;
+    }
     if (t === "analysis_started") {
       A.clearMsg(el.analysisMsg);
       st.analysis.totalArtifacts = Number(p.analysis_artifact_count) || 0;
@@ -924,6 +948,7 @@
 
   /** Cancel any in-progress analysis: abort HTTP, close SSE, notify backend. */
   function cancelAnalysis() {
+    if (A.cancelAgentPlanning) A.cancelAgentPlanning();
     const caseId = A.activeCaseId();
     st.analysis.owner = null;
     if (st.analysis.abort) {
@@ -942,6 +967,7 @@
     setAnalysisStatus(null);
     A.setMsg(el.analysisMsg, "Analysis cancelled.", "info");
     A.updateNav();
+    if (A.syncMultiAgentControls) A.syncMultiAgentControls();
     if (caseId) {
       const cancelPromise = A.apiJson(`/api/cases/${encodeURIComponent(caseId)}/analyze/cancel`, { method: "POST" })
         .catch(() => {});
@@ -953,7 +979,7 @@
   }
 
   /** Reset all analysis state, close SSE, and clear rendered results. */
-  function resetAnalysisState() {
+  function resetAnalysisState(options = {}) {
     st.analysis.owner = null;
     closeAnalysisSse();
     A.stopTimer("analysis");
@@ -993,6 +1019,7 @@
     renderExecSummary();
     renderFindings();
     A.updateNav();
+    if (A.resetMultiAgentAnalysis) A.resetMultiAgentAnalysis(options);
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────

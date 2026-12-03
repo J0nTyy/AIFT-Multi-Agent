@@ -89,6 +89,7 @@ class _EngineTestAnalyzer(FakeAnalyzer):
         progress_callback: Any | None = None,
         cancel_check: Any | None = None,
         analysis_date_range: tuple[str, str] | None = None,
+        execution_plan: dict[str, Any] | None = None,
     ) -> dict[str, object]:
         """Return fake multi-image analysis results.
 
@@ -98,6 +99,7 @@ class _EngineTestAnalyzer(FakeAnalyzer):
             progress_callback: Ignored progress callback.
             cancel_check: Ignored cancellation callback.
             analysis_date_range: Ignored analysis date range.
+            execution_plan: Ignored reviewed plan.
 
         Returns:
             Multi-image analysis result dict.
@@ -114,7 +116,7 @@ class _EngineTestAnalyzer(FakeAnalyzer):
             _EngineTestAnalyzer.last_full_metadata = metadata
         else:
             _EngineTestAnalyzer.last_full_metadata = None
-        del investigation_context, progress_callback, cancel_check
+        del investigation_context, progress_callback, cancel_check, execution_plan
         image_results: dict[str, dict[str, object]] = {}
         for desc in images:
             iid = desc["image_id"]

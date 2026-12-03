@@ -599,6 +599,25 @@ def run_multi_image_analysis(
             else:
                 analyzer._analysis_scope_id = saved_scope_id
 
+    return summarize_image_results(
+        analyzer, images, image_results, investigation_context,
+        progress_callback=progress_callback, cancel_check=cancel_check,
+    )
+
+
+def summarize_image_results(
+    analyzer: Any,
+    images: list[dict[str, Any]],
+    image_results: dict[str, dict[str, Any]],
+    investigation_context: str,
+    progress_callback: Any | None = None,
+    cancel_check: Callable[[], bool] | None = None,
+) -> dict[str, Any]:
+    """Run coordinator summaries over completed image-scoped artifact results.
+
+    Shared by ordinary and multi-agent execution. Worker dispatch is complete
+    before this function runs, so coordinator state never overlaps workers.
+    """
     # ------------------------------------------------------------------
     # Phase 2: Per-image summary
     # ------------------------------------------------------------------

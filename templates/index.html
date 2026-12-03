@@ -17,6 +17,7 @@
   <script src="{{ url_for('static', filename='js/analysis.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/chat.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/settings.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/multi_agent.js') }}" defer></script>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
 <body data-evidence-accept="{{ evidence_ui_accept }}" data-evidence-help="{{ evidence_ui_help }}">
@@ -793,6 +794,31 @@ Data exfiltration investigation. Look for large file transfers, USB device conne
           <a href="#settings-panel" id="provider-settings-link">Settings</a>
         </p>
 
+        <section id="agent-team-analysis" class="agent-team-panel" aria-labelledby="agent-team-title">
+          <div class="agent-team-heading">
+            <h3 id="agent-team-title">Analysis mode</h3>
+            <button id="agent-team-settings" type="button" class="btn-secondary">Configure team</button>
+          </div>
+          <p id="agent-team-roster"></p>
+          <div id="agent-team-body" hidden>
+          <ul id="agent-team-members" class="agent-team-members"></ul>
+          <p>The coordinator proposes tasks for your parsed evidence. Review assignments and instructions before running the plan.</p>
+          <button id="generate-agent-plan" type="button" class="btn-secondary">Generate Plan</button>
+          <button id="cancel-agent-plan" type="button" hidden>Cancel Planning</button>
+          <p id="agent-plan-message" role="status" aria-live="polite" hidden></p>
+          <section id="agent-plan-review" aria-labelledby="agent-plan-review-title" hidden>
+            <h4 id="agent-plan-review-title">Review the analysis plan</h4>
+            <p id="agent-plan-summary"></p>
+            <div class="agent-plan-scroll">
+              <table class="agent-plan-table">
+                <thead><tr><th scope="col">Evidence / artifact</th><th scope="col">Assigned agent</th><th scope="col">Task and rationale</th></tr></thead>
+                <tbody id="agent-plan-tasks"></tbody>
+              </table>
+            </div>
+          </section>
+          </div>
+        </section>
+
         <button id="run-analysis" class="btn-primary" type="submit">Run Analysis</button>
         <button id="cancel-analysis" type="button" hidden>Cancel Analysis</button>
       </form>
@@ -801,6 +827,11 @@ Data exfiltration investigation. Look for large file transfers, USB device conne
         <span class="analysis-status-spinner"></span>
         <span id="analysis-status-text">Preparing analysis…</span>
       </div>
+
+      <section id="agent-task-progress" class="agent-team-panel" aria-labelledby="agent-task-progress-title" hidden>
+        <h3 id="agent-task-progress-title">Agent activity</h3>
+        <ul id="agent-task-statuses" class="agent-task-statuses" aria-live="polite"></ul>
+      </section>
 
       <section id="analysis-stream" aria-live="polite" aria-labelledby="analysis-stream-title">
         <h3 id="analysis-stream-title">Live Analysis Results</h3>
@@ -939,6 +970,27 @@ Data exfiltration investigation. Look for large file transfers, USB device conne
           <label for="setting-port">Port</label>
           <input id="setting-port" name="port" type="number" min="1" max="65535" value="5000">
         </div>
+        <details id="agent-team-settings-section" class="agent-team-settings">
+          <summary>Agent team</summary>
+          <div>
+            <label class="agent-team-enable"><input id="setting-team-enabled" type="checkbox"> Use a coordinator and an agent team for analysis</label>
+            <p>Mix local Ollama and cloud models. Each agent uses the credentials and endpoint saved for its selected provider. Choose providers above to configure their connections.</p>
+            <div class="form-row">
+              <label for="setting-team-parallel">Maximum agents running at once</label>
+              <input id="setting-team-parallel" type="number" min="1" max="4" value="2">
+              <p>Choose concurrency and context windows to fit your Ollama server. Ollama may queue requests when models exceed available memory.</p>
+            </div>
+            <button id="load-ollama-models" type="button" class="btn-secondary">Load installed Ollama models</button>
+            <p id="ollama-model-message" role="status" aria-live="polite" hidden></p>
+            <datalist id="ollama-model-options"></datalist>
+            <h4>Coordinator</h4>
+            <div id="team-coordinator"></div>
+            <h4>Worker agents</h4>
+            <div id="team-workers"></div>
+            <button id="add-team-worker" type="button" class="btn-secondary">Add worker</button>
+            <p>Describe each worker's strengths so the coordinator can assign suitable tasks. Up to eight workers; model names can be entered manually.</p>
+          </div>
+        </details>
       </section>
 
       <section
