@@ -76,6 +76,14 @@ def build_mcp_server(
     # Resolved lazily so the default run-manager proxy class and cases root
     # are read from the facade, where tests patch them.
     from app.automation import mcp_server as server_module
+    from app.web_security import is_loopback_host
+
+    active_host = transport_host if transport_host is not None else "127.0.0.1"
+    active_port = transport_port if transport_port is not None else 8000
+    if not is_loopback_host(active_host):
+        raise ValueError("AIFT MCP HTTP transport is local-only; remote binding is disabled.")
+    if isinstance(active_port, bool) or not isinstance(active_port, int) or not 1 <= active_port <= 65535:
+        raise ValueError("MCP transport port must be an integer between 1 and 65535.")
 
     try:
         from mcp.server.fastmcp import FastMCP
@@ -92,10 +100,22 @@ def build_mcp_server(
         ),
         "json_response": True,
     }
-    if transport_host is not None:
-        fastmcp_kwargs["host"] = transport_host
-    if transport_port is not None:
-        fastmcp_kwargs["port"] = transport_port
+    fastmcp_kwargs["host"] = active_host
+    fastmcp_kwargs["port"] = active_port
+    host_header = f"[{active_host}]" if ":" in active_host else active_host.lower()
+    local_names = sorted({"127.0.0.1", "localhost", "[::1]", host_header})
+    allowed_hosts = [f"{name}:{active_port}" for name in local_names]
+    allowed_origins = [f"http://{name}:{active_port}" for name in local_names]
+    if active_port == 80:
+        allowed_hosts.extend(local_names)
+        allowed_origins.extend(f"http://{name}" for name in local_names)
+    # FastMCP validates this mapping through its Settings model. Explicit
+    # values cover alternate loopback IPs and avoid wildcard port allowlists.
+    fastmcp_kwargs["transport_security"] = {
+        "enable_dns_rebinding_protection": True,
+        "allowed_hosts": allowed_hosts,
+        "allowed_origins": allowed_origins,
+    }
 
     mcp = FastMCP(**fastmcp_kwargs)
     manager = (

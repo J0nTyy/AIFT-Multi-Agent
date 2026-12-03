@@ -609,12 +609,15 @@ def estimate_tokens(text: str, model_info: Mapping[str, str] | None = None) -> i
         return 1
 
     if _TIKTOKEN_AVAILABLE and model_info is not None:
+        from ..utils.privacy import disable_tokenizer_downloads
+
+        disable_tokenizer_downloads()
         provider_name = str(model_info.get("provider", "")).lower()
         if provider_name in {"openai", "local", "custom"}:
             model_name = str(model_info.get("model", ""))
             try:
                 enc = tiktoken.encoding_for_model(model_name)
-            except KeyError:
+            except Exception:
                 try:
                     enc = tiktoken.get_encoding("cl100k_base")
                 except Exception:

@@ -16,6 +16,7 @@ from typing import Any
 from uuid import uuid4
 
 from app.automation.engine import AutomationRequest, AutomationResult, run_automation
+from app.automation.errors import AutomationCapacityError, DEFAULT_MAX_CONCURRENT_RUNS
 
 LOGGER = logging.getLogger(__name__)
 
@@ -100,6 +101,7 @@ class AutomationRunManager:
         *,
         run_automation_func: RunAutomationFunc = run_automation,
         ttl_seconds: float = DEFAULT_RUN_TTL_SECONDS,
+        max_concurrent_runs: int = DEFAULT_MAX_CONCURRENT_RUNS,
         thread_factory: ThreadFactory = threading.Thread,
         status_url_template: str = "/api/automation/run/{run_id}/status",
         eviction_callback: EvictionCallback | None = None,
@@ -109,6 +111,8 @@ class AutomationRunManager:
         Args:
             run_automation_func: Engine function to execute for each run.
             ttl_seconds: Retention period for finished in-memory run state.
+            max_concurrent_runs: Maximum simultaneous workers, including
+                cancelled workers that have not finished releasing resources.
             thread_factory: Thread constructor, injectable for tests.
             status_url_template: Template used in the start payload.
             eviction_callback: Optional callback invoked with each evicted
@@ -121,6 +125,21 @@ class AutomationRunManager:
         self._eviction_callback = eviction_callback
         self._runs: dict[str, dict[str, Any]] = {}
         self._lock = threading.RLock()
+        self.max_concurrent_runs = max_concurrent_runs
+
+    @property
+    def max_concurrent_runs(self) -> int:
+        """Return the maximum number of simultaneously reserved workers."""
+        with self._lock:
+            return self._max_concurrent_runs
+
+    @max_concurrent_runs.setter
+    def max_concurrent_runs(self, value: int) -> None:
+        """Set a bounded worker limit without interrupting existing runs."""
+        if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 8:
+            raise ValueError("max_concurrent_runs must be an integer between 1 and 8")
+        with self._lock:
+            self._max_concurrent_runs = value
 
     @property
     def ttl_seconds(self) -> float:
@@ -204,6 +223,7 @@ class AutomationRunManager:
             "_started_mono": time.monotonic(),
             "_cancel_requested": False,
             "_worker_terminal": False,
+            "_worker_starting": True,
         }
         if metadata:
             run_state.update(metadata)
@@ -211,17 +231,32 @@ class AutomationRunManager:
         with self._lock:
             if run_id in self._runs:
                 raise ValueError(f"Run already exists: {run_id}")
+            occupied = sum(
+                run.get("status") in ACTIVE_STATUSES or not self._worker_terminal(run)
+                for run in self._runs.values()
+            )
+            if occupied >= self._max_concurrent_runs:
+                raise AutomationCapacityError(self._max_concurrent_runs)
+            # Reserve before constructing/starting the thread. Concurrent
+            # callers must see this slot even before thread.is_alive() is true.
             self._runs[run_id] = run_state
 
-        thread = self._thread_factory(
-            target=self._run_thread,
-            args=(run_id, automation_request, cancel_event),
-            daemon=True,
-            name=f"aift-automation-{run_id}",
-        )
-        with self._lock:
-            self._runs[run_id]["thread"] = thread
-        thread.start()
+        try:
+            thread = self._thread_factory(
+                target=self._run_thread,
+                args=(run_id, automation_request, cancel_event),
+                daemon=True,
+                name=f"aift-automation-{run_id}",
+            )
+            with self._lock:
+                self._runs[run_id]["thread"] = thread
+            thread.start()
+        except Exception:
+            # No engine work began if thread construction/start failed. Let
+            # callers remove staging files and make the reservation available.
+            with self._lock:
+                self._runs.pop(run_id, None)
+            raise
 
         return {
             "success": True,
@@ -336,6 +371,8 @@ class AutomationRunManager:
         cancel_event: threading.Event,
     ) -> None:
         """Execute the automation engine and update run state."""
+        with self._lock:
+            self._runs[run_id]["_worker_starting"] = False
 
         def _progress(phase: str, message: str, percentage: float) -> None:
             with self._lock:
@@ -438,6 +475,8 @@ class AutomationRunManager:
         """Return whether a run's background worker has stopped."""
         if run.get("_worker_terminal") is True:
             return True
+        if run.get("_worker_starting") is True:
+            return False
         thread = run.get("thread")
         is_alive = getattr(thread, "is_alive", None)
         if callable(is_alive):

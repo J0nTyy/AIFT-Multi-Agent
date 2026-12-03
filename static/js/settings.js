@@ -186,6 +186,12 @@
   /** Populate the advanced-tab settings fields from a settings object. @param {Object} s */
   function applyAdvancedSettings(s) {
     if (!A.isObj(s)) return;
+    const security = A.obj(s.security);
+    for (const [id, key] of [["setting-local-only", "local_only"], ["setting-check-updates", "check_for_updates"], ["setting-save-prompts", "save_analysis_prompts"]]) {
+      const input = document.getElementById(id);
+      if (input) input.checked = security[key] === true;
+    }
+    setNumberInput(document.getElementById("setting-max-concurrent-runs"), A.num(A.obj(s.automation).max_concurrent_runs, 2), 2);
     const analysis = A.obj(s.analysis);
     setNumberInput(el.setAiMaxTokens, A.num(analysis.ai_max_tokens, 128000), 128000);
     setNumberInput(
@@ -276,6 +282,12 @@
     if (!A.isObj(base.evidence)) base.evidence = {};
     if (!A.isObj(base.automation)) base.automation = {};
     if (!A.isObj(base.analysis)) base.analysis = {};
+    if (!A.isObj(base.security)) base.security = {};
+    for (const [id, key] of [["setting-local-only", "local_only"], ["setting-check-updates", "check_for_updates"], ["setting-save-prompts", "save_analysis_prompts"]]) {
+      const input = document.getElementById(id);
+      if (input) base.security[key] = input.checked;
+    }
+    base.automation.max_concurrent_runs = readIntInput(document.getElementById("setting-max-concurrent-runs"), 2, 1);
 
     const provider = A.toBackendProvider(el.setProvider ? el.setProvider.value : "openai");
     base.ai.provider = provider;

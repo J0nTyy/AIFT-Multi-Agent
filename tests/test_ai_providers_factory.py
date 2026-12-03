@@ -396,6 +396,7 @@ class TestUploadAndRequestViaResponsesAPI(unittest.TestCase):
         self.assertEqual(result, "response text")
         mock_client.files.create.assert_called_once()
         mock_client.responses.create.assert_called_once()
+        self.assertIs(mock_client.responses.create.call_args.kwargs["store"], False)
         mock_client.files.delete.assert_called_once_with("file-001")
 
     def test_raises_on_empty_response(self) -> None:

@@ -8,7 +8,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import ipaddress
 import logging
 import sys
 from collections.abc import Sequence
@@ -47,8 +46,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default="stdio",
         help=(
             "MCP transport to use. Default: stdio. Streamable HTTP is for "
-            "local integrations only and is unsupported for remote exposure "
-            "unless --allow-remote is deliberately set."
+            "local integrations only. Remote exposure is disabled because "
+            "this server has no user authentication."
         ),
     )
     parser.add_argument(
@@ -56,8 +55,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=_DEFAULT_HTTP_HOST,
         help=(
             "Host for --transport streamable-http. Default: 127.0.0.1. "
-            "Non-loopback hosts require --allow-remote and are unsupported "
-            "by default."
+            "Only localhost and literal loopback addresses are supported."
         ),
     )
     parser.add_argument(
@@ -70,8 +68,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--allow-remote",
         action="store_true",
         help=(
-            "Allow Streamable HTTP to bind a non-loopback host. Remote exposure "
-            "is unsupported by default."
+            "Deprecated compatibility flag. It no longer permits remote binding."
         ),
     )
     parser.add_argument(
@@ -86,12 +83,11 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         parser.error("--host must not be empty for --transport streamable-http.")
     if (
         args.transport == "streamable-http"
-        and not args.allow_remote
         and not _is_loopback_host(args.host)
     ):
         parser.error(
-            "--transport streamable-http binds to loopback hosts only by default; "
-            "use --allow-remote to deliberately bind a non-loopback host."
+            "--transport streamable-http is local-only; --allow-remote no longer "
+            "permits unauthenticated remote access. Use localhost or a loopback IP."
         )
     return args
 
@@ -109,13 +105,9 @@ def _port_value(value: str) -> int:
 
 def _is_loopback_host(host: str) -> bool:
     """Return whether a host string identifies a loopback bind address."""
-    normalized = host.strip().lower()
-    if normalized in {"localhost", "localhost."}:
-        return True
-    try:
-        return ipaddress.ip_address(normalized).is_loopback
-    except ValueError:
-        return False
+    from app.web_security import is_loopback_host
+
+    return is_loopback_host(host)
 
 
 def _configure_logging(level_name: str) -> None:
@@ -143,6 +135,8 @@ def _build_and_run_server(
     """Build and run the MCP server using the requested transport."""
     if transport not in {"stdio", "streamable-http"}:
         raise MCPStartupError(f"Unsupported MCP transport: {transport}")
+    if transport == "streamable-http" and not _is_loopback_host(host):
+        raise MCPStartupError("AIFT MCP HTTP transport is local-only; remote binding is disabled.")
 
     try:
         from app.automation.mcp_server import MissingMCPDependencyError, build_mcp_server

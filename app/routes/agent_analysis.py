@@ -140,6 +140,9 @@ def ollama_models() -> tuple:
     if not isinstance(base_url, str):
         return error_response("Ollama endpoint must be an HTTP(S) URL.")
     try:
+        from ..utils.privacy import local_only_enabled, require_loopback_endpoint
+        if local_only_enabled(current_app.config.get("AIFT_CONFIG", {})):
+            require_loopback_endpoint(base_url)
         endpoint = normalize_ollama_base_url(base_url)
         saved_endpoint = normalize_ollama_base_url(str(local.get("base_url", "http://localhost:11434/v1")))
         # Unsaved discovery targets must not receive another endpoint's key.

@@ -37,7 +37,7 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(config.get("ai", {}).get("provider"), "claude")
             self.assertEqual(config.get("server", {}).get("port"), 5000)
             self.assertNotIn("max_upload_mb", config.get("server", {}))
-            self.assertEqual(config.get("evidence", {}).get("large_file_threshold_mb"), 0)
+            self.assertEqual(config.get("evidence", {}).get("large_file_threshold_mb"), 1024)
             self.assertNotIn("csv_output_dir", config.get("evidence", {}))
             self.assertEqual(
                 config.get("automation", {}).get("run_retention_seconds"),
@@ -59,7 +59,7 @@ class ConfigTests(unittest.TestCase):
             persisted = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
             self.assertEqual(persisted.get("ai", {}).get("provider"), "claude")
             self.assertEqual(persisted.get("server", {}).get("port"), 5000)
-            self.assertEqual(persisted.get("evidence", {}).get("large_file_threshold_mb"), 0)
+            self.assertEqual(persisted.get("evidence", {}).get("large_file_threshold_mb"), 1024)
             self.assertNotIn("csv_output_dir", persisted.get("evidence", {}))
             self.assertEqual(
                 persisted.get("automation", {}).get("run_retention_seconds"),

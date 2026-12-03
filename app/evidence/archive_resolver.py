@@ -10,6 +10,8 @@ from pathlib import Path
 
 from dissect.target import Target
 
+from app.parser.dissect_safety import disable_implicit_target_config
+
 from .archive_selection import select_best_extracted_descriptor
 from .archives import (
     ArchiveExtractionLimits,
@@ -26,6 +28,10 @@ __all__ = [
 ]
 
 LOGGER = logging.getLogger(__name__)
+
+# Discovery can probe evidence before the parser core is imported. Install
+# the same permanent restriction before any Target.open() call can happen.
+disable_implicit_target_config()
 
 
 def _close_if_possible(value: object) -> None:

@@ -56,6 +56,8 @@ Thumbs.db
 *.yml
 *.yaml.tmp
 *.yml.tmp
+*.yaml.*.tmp
+*.yml.*.tmp
 !.github/workflows/*.yaml
 !.github/workflows/*.yml
 !config/artifact_ai_columns.yaml

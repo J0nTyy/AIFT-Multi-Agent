@@ -44,6 +44,7 @@ from .constants import (
     TOKEN_CHAR_RATIO, UnavailableProvider,
 )
 from .data_prep import (
+    DEFAULT_MAX_ARTIFACT_CSV_BYTES, DEFAULT_MAX_ARTIFACT_CSV_ROWS,
     ArtifactPrepResult, build_artifact_csv_attachment, build_full_data_csv, compute_statistics,
     deduplicate_rows_for_analysis, prepare_artifact_data, resolve_analysis_input_output_dir,
 )
@@ -645,7 +646,7 @@ class ForensicAnalyzer:
             system_prompt: The system prompt text.
             user_prompt: The user prompt text.
         """
-        if self.case_dir is None:
+        if self.case_dir is None or self.config.get("security", {}).get("save_analysis_prompts") is not True:
             return
         prompts_dir = self.case_dir / "prompts"
         try:
@@ -1552,6 +1553,9 @@ class ForensicAnalyzer:
         resolved_csv_path = csv_path if csv_path is not None else self._resolve_artifact_csv_path(artifact_key)
         artifact_metadata = self._resolve_artifact_metadata(artifact_key)
 
+        analysis_config = self.config.get("analysis", {})
+        if not isinstance(analysis_config, Mapping):
+            analysis_config = {}
         prep_result: ArtifactPrepResult = prepare_artifact_data(
             artifact_key=artifact_key,
             investigation_context=investigation_context,
@@ -1570,6 +1574,12 @@ class ForensicAnalyzer:
             date_range=self.analysis_date_range,
             host_metadata=getattr(self, "_host_metadata", None),
             analysis_scope_id=self._current_analysis_scope_id() or None,
+            max_artifact_csv_bytes=analysis_config.get(
+                "max_artifact_csv_bytes", DEFAULT_MAX_ARTIFACT_CSV_BYTES,
+            ),
+            max_artifact_csv_rows=analysis_config.get(
+                "max_artifact_csv_rows", DEFAULT_MAX_ARTIFACT_CSV_ROWS,
+            ),
         )
         self._set_analysis_input_csv_path(
             artifact_key=artifact_key,

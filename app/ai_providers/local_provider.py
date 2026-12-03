@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import httpx
 from typing import Any, Callable, Iterator, Mapping
 
 from .base import (
@@ -104,6 +105,9 @@ class LocalProvider(OpenAICompatibleChatMixin, AIProvider):
             base_url=self.base_url,
             timeout=self.request_timeout_seconds,
             max_retries=0,
+            http_client=httpx.Client(
+                timeout=self.request_timeout_seconds, trust_env=False, follow_redirects=False,
+            ),
         )
         logger.info(
             "Initialized local provider at %s with model %s (timeout %.1fs)",

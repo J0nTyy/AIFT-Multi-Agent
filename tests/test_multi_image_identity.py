@@ -203,6 +203,7 @@ def test_sanitized_image_id_collisions_get_hashed_artifact_outputs(tmp_path: Pat
     """Sanitization-colliding image IDs produce distinct scoped outputs."""
     provider = AttachmentTrackingProvider()
     analyzer = _make_analyzer(tmp_path, provider)
+    analyzer.config["security"] = {"save_analysis_prompts": True}
     first = _make_image(tmp_path, "img/one", "First")
     second = _make_image(tmp_path, "img one", "Second")
 

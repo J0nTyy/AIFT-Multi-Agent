@@ -1,0 +1,67 @@
+name: Dependency Security
+
+on:
+  push:
+    branches: [main, Development]
+    paths:
+      - requirements.txt
+      - package.json
+      - package-lock.json
+      - .github/workflows/security.yml
+  pull_request:
+    paths:
+      - requirements.txt
+      - package.json
+      - package-lock.json
+      - .github/workflows/security.yml
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-audit:
+    name: Python dependency advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install isolated audit tooling
+        run: |
+          python -m venv .audit-tools
+          .audit-tools/bin/python -m pip install pip-audit==2.10.1
+      # Resolve the application requirements separately from the scanner's
+      # environment. Advisory requests contain package names and versions,
+      # never source evidence, prompts, local settings, or model credentials.
+      - name: Audit application requirements
+        run: >
+          .audit-tools/bin/python -m pip_audit
+          --requirement requirements.txt --strict --progress-spinner off
+
+  javascript-audit:
+    name: JavaScript development dependency advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: Audit all dependencies including development tools
+        run: npm audit --audit-level=low --ignore-scripts

@@ -101,6 +101,7 @@ def _plan_basis(
         "schema_version": PLAN_SCHEMA_VERSION, "prompt": str(investigation_context),
         "scope": scope, "snapshots": snapshots, "coordinator": coordinator, "agents": agents,
         "max_parallel_agents": team.get("max_parallel_agents", 2),
+        "security": config.get("security", {}),
         "connections": connection_settings, "date_range": list(analysis_date_range) if analysis_date_range else None,
         "preparation": {key: analysis.get(key) for key in (
             "artifact_deduplication_enabled", "artifact_ai_columns_config_path", "artifact_csv_row_limit",

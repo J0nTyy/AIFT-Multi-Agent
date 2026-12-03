@@ -147,6 +147,41 @@ See the official [Ollama chat API](https://docs.ollama.com/api/chat) and [model 
 
 ---
 
+## Security and sensitive evidence
+
+Run AIFT as a non-administrator in an isolated VM, with evidence copies and protected case storage. The web interface and MCP HTTP server now enforce loopback binding; neither provides user authentication. Open the UI inside the VM. Remote clients, forwarding headers, untrusted Host values, and cross-origin browser requests are rejected. The former MCP `--allow-remote` flag no longer permits remote binding.
+
+For confidential analysis, enable **Settings → Advanced → Local-only AI endpoints** and configure a local provider for the coordinator and every worker. This setting blocks cloud providers and non-loopback AI endpoints for planning, analysis, model discovery, and chat. The local model server must itself run local models: AIFT cannot prevent it from forwarding requests to a cloud service. Use VM firewall controls when network isolation is required. Leave this setting off when deliberately using cloud models or an Ollama server on another machine.
+
+Automatic external update checks are off by default. Token counting uses cached vocabularies or an offline approximation; AIFT does not automatically download missing vocabularies. Legacy local endpoints, like native Ollama, no longer follow HTTP redirects or use environment proxies. Full analysis prompt files are off by default and can be enabled in Advanced settings. Existing prompt files are not removed; CSVs, reports, investigation prompts, audit records, and chat histories remain on disk.
+
+New installations use a 1 GiB upload limit. Use a local evidence path for larger disk images. AI preparation rejects individual CSVs above 64 MiB or 200,000 source rows with an explicit error; it does not silently truncate evidence. Extraction defaults are 100,000 members, 20 GiB total and 10 GiB per member **per archive**. REST/MCP automation permits two active runs per manager by default, including workers still stopping after cancellation; additional requests receive a busy response. These limits can be configured after reviewing available resources:
+
+```yaml
+security:
+  local_only: true
+  check_for_updates: false
+  save_analysis_prompts: false
+automation:
+  max_concurrent_runs: 2
+analysis:
+  max_artifact_csv_bytes: 67108864
+  max_artifact_csv_rows: 200000
+evidence:
+  large_file_threshold_mb: 1024
+  archive_max_members: 100000
+  archive_max_total_bytes: 21474836480
+  archive_max_member_bytes: 10737418240
+```
+
+Dissect's implicit `.targetcfg.py` files are ignored, including files beside evidence, in the working directory, or under the user's home directory. This prevents evidence-controlled cache destinations and network-share probes. AIFT's own YAML configuration still applies. On POSIX systems, newly created case directories are owner-only and saved configuration files use owner-only permissions. Windows still requires appropriate directory ACLs. Storage is not encrypted by AIFT.
+
+Cloud analysis intentionally sends evidence to the selected service; a cloud coordinator can receive raw CSV rows during follow-up chat even when workers were local. Responses API calls request `store=false`, and uploaded files are deleted on a best-effort basis, but provider retention rules still apply. Raw CSV exports preserve evidence values, including spreadsheet formulas: view them as text or import them with formula evaluation disabled.
+
+See [SECURITY.md](SECURITY.md) for the remaining trust boundaries. Dependency advisories are checked in GitHub Actions on dependency changes and weekly. Passing tests or scans is not a guarantee against unknown vulnerabilities.
+
+---
+
 ## CLI Automation
 
 Use the CLI when you already know the evidence path and investigation question:

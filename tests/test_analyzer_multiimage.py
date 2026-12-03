@@ -954,6 +954,7 @@ class TestArtifactCsvPathsClearedBetweenImages:
 
         provider = AttachmentTrackingProvider()
         analyzer = _build_analyzer(tmp_path)
+        analyzer.config["security"] = {"save_analysis_prompts": True}
         analyzer.ai_provider = provider
 
         analyzer.run_multi_image_analysis(

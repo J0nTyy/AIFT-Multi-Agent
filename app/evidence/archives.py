@@ -57,9 +57,9 @@ class ArchiveExtractionLimits:
         max_member_bytes: Maximum byte count for one extracted file.
     """
 
-    max_members: int = 10_000_000
-    max_total_bytes: int = 500 * 1024 * 1024 * 1024
-    max_member_bytes: int = 200 * 1024 * 1024 * 1024
+    max_members: int = 100_000
+    max_total_bytes: int = 20 * 1024 * 1024 * 1024
+    max_member_bytes: int = 10 * 1024 * 1024 * 1024
 
 
 DEFAULT_ARCHIVE_LIMITS = ArchiveExtractionLimits()

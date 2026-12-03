@@ -77,6 +77,10 @@ def create_app(
     app.config["AIFT_CONFIG"] = aift_config
     app.config["AIFT_CONFIG_PATH"] = resolved_config_path
 
+    from .web_security import register_web_security
+
+    register_web_security(app, aift_config.get("server", {}).get("host", "127.0.0.1"))
+
     # Enforce an upload size limit so Flask/Werkzeug rejects oversized request
     # bodies before buffering them fully into memory.  A value of 0 means
     # "unlimited" per project convention, so MAX_CONTENT_LENGTH stays None.
@@ -123,11 +127,12 @@ def _register_csrf_protection(app: Flask) -> None:
             return None
         if request.path == "/api/csrf-token":
             return None
-        # Automation API is for programmatic access; no CSRF required.
+        # Local programmatic callers omit browser Origin/Fetch-Metadata.
+        # The web security boundary has already rejected cross-origin traffic.
         if request.path.startswith("/api/automation/"):
             return None
         token = request.headers.get(CSRF_HEADER, "")
-        if not secrets.compare_digest(token, app.config["CSRF_TOKEN"]):
+        if not secrets.compare_digest(token.encode("utf-8"), app.config["CSRF_TOKEN"].encode("utf-8")):
             return jsonify({"error": "CSRF token missing or invalid."}), 403
         return None
 

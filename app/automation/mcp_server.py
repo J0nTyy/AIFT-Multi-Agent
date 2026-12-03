@@ -242,6 +242,9 @@ class _DefaultRunManagerProxy:
             ttl_seconds = _configured_run_ttl_seconds(self._config_path)
             if ttl_seconds is not None:
                 DEFAULT_RUN_MANAGER.ttl_seconds = ttl_seconds
+            max_runs = _configured_max_concurrent_runs(self._config_path)
+            if max_runs is not None:
+                DEFAULT_RUN_MANAGER.max_concurrent_runs = max_runs
         return DEFAULT_RUN_MANAGER
 
     def start_run(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
@@ -305,4 +308,28 @@ def _configured_run_ttl_seconds(config_path: str | Path | None = None) -> int | 
     value = automation_config.get("run_retention_seconds")
     if isinstance(value, int) and not isinstance(value, bool) and value >= 60:
         return value
+    return None
+
+
+def _configured_max_concurrent_runs(config_path: str | Path | None = None) -> int | None:
+    """Read the server's worker limit independently of per-run settings.
+
+    A caller-provided triage ``config_path`` must not raise the server's
+    capacity. The default manager uses only its startup configuration.
+    """
+    from app.utils.config import load_config
+
+    resolved = Path(config_path).expanduser().resolve() if config_path is not None else None
+    if resolved is not None and not resolved.is_file():
+        resolved = None
+    try:
+        config = load_config(resolved)
+    except Exception:
+        LOGGER.exception("Failed to load config for MCP automation capacity")
+        return None
+    automation_config = config.get("automation", {})
+    if isinstance(automation_config, dict):
+        value = automation_config.get("max_concurrent_runs")
+        if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 8:
+            return value
     return None

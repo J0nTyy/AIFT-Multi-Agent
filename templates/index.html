@@ -1070,9 +1070,33 @@ Data exfiltration investigation. Look for large file transfers, USB device conne
           <div class="form-row">
             <label for="setting-size-threshold">
               Evidence Size Threshold (GB)
-              <span class="setting-help-icon" data-tooltip="Maximum upload size in gigabytes. Set to 0 for no limit (recommended for large forensic images).">?</span>
+              <span class="setting-help-icon" data-tooltip="Maximum upload size. New installations default to 1 GB. Use a local evidence path for larger images; 0 explicitly removes the upload limit.">?</span>
             </label>
-            <input id="setting-size-threshold" name="evidence_size_threshold" type="number" min="0" step="any" value="0">
+            <input id="setting-size-threshold" name="evidence_size_threshold" type="number" min="0" step="any" value="1">
+          </div>
+          <div class="form-row">
+            <label for="setting-local-only">Local-only AI endpoints
+              <span class="setting-help-icon" data-tooltip="Block cloud providers and remote AI endpoints for planning, workers, and chat. Requires local providers on this machine. The model server itself must also use local models.">?</span>
+            </label>
+            <input id="setting-local-only" type="checkbox">
+          </div>
+          <div class="form-row">
+            <label for="setting-check-updates">Check GitHub for updates
+              <span class="setting-help-icon" data-tooltip="Optional external version check, off by default and always blocked in local-only mode. It sends no evidence.">?</span>
+            </label>
+            <input id="setting-check-updates" type="checkbox">
+          </div>
+          <div class="form-row">
+            <label for="setting-save-prompts">Keep full analysis prompt files
+              <span class="setting-help-icon" data-tooltip="Off by default. If enabled, full prompts containing evidence are saved under the case directory. Reports, CSVs and chat history are still retained.">?</span>
+            </label>
+            <input id="setting-save-prompts" type="checkbox">
+          </div>
+          <div class="form-row">
+            <label for="setting-max-concurrent-runs">Concurrent automation runs
+              <span class="setting-help-icon" data-tooltip="Maximum REST/MCP runs in each server process (1–8). Default: 2. This is separate from workers within an analysis team.">?</span>
+            </label>
+            <input id="setting-max-concurrent-runs" type="number" min="1" max="8" value="2">
           </div>
           <div class="form-row">
             <label for="setting-compute-hashes">

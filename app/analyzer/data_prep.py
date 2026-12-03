@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, BinaryIO, Mapping
 
 from .constants import (
     DEDUP_COMMENT_COLUMN,
@@ -47,6 +47,8 @@ from .utils import (
 )
 
 LOGGER = logging.getLogger(__name__)
+DEFAULT_MAX_ARTIFACT_CSV_BYTES = 64 * 1024 * 1024
+DEFAULT_MAX_ARTIFACT_CSV_ROWS = 200_000
 
 __all__ = [
     "ArtifactPrepResult",
@@ -617,6 +619,40 @@ def build_artifact_csv_attachment(
 # Full artifact data preparation
 # ---------------------------------------------------------------------------
 
+def _csv_limit_error(setting: str, limit: int) -> ValueError:
+    """Describe a rejected input without implying its rows were analyzed."""
+    return ValueError(
+        f"AI preparation stopped: artifact CSV exceeds analysis.{setting} "
+        f"({limit:,}). The raw parsed CSV is unchanged. Reduce the evidence "
+        f"scope or increase analysis.{setting} after reviewing available memory."
+    )
+
+
+class _BoundedCsvReader(io.RawIOBase):
+    """Enforce the byte limit during reads, including a file growing after stat."""
+
+    def __init__(self, source: BinaryIO, limit: int) -> None:
+        super().__init__()
+        self._source = source
+        self._limit = limit
+        self._bytes_read = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Any) -> int:
+        remaining = self._limit - self._bytes_read
+        # One extra byte distinguishes an exactly-at-limit EOF from an
+        # oversized file without ever reading the full remaining input.
+        chunk = self._source.read(min(len(buffer), remaining + 1))
+        if len(chunk) > remaining:
+            raise _csv_limit_error("max_artifact_csv_bytes", self._limit)
+        count = len(chunk)
+        buffer[:count] = chunk
+        self._bytes_read += count
+        return count
+
+
 def prepare_artifact_data(
     artifact_key: str,
     investigation_context: str,
@@ -636,17 +672,19 @@ def prepare_artifact_data(
     date_range: tuple[str, str] | None = None,
     host_metadata: Mapping[str, Any] | None = None,
     analysis_scope_id: str | None = None,
+    max_artifact_csv_bytes: int = DEFAULT_MAX_ARTIFACT_CSV_BYTES,
+    max_artifact_csv_rows: int = DEFAULT_MAX_ARTIFACT_CSV_ROWS,
 ) -> ArtifactPrepResult:
     """Prepare one artifact CSV as an analysis-ready prompt.
 
-    Reads the full artifact CSV, applies column projection,
+    Reads the artifact CSV within byte/row limits, applies column projection,
     deduplication, date filtering, and statistics computation.  Fills
     the appropriate prompt template with all gathered data.
 
     When ``date_range`` is provided, rows outside the range (with a
-    7-day buffer) are excluded.  Large datasets are kept intact here
-    and handled later by row-boundary chunking if the prompt exceeds
-    the model input budget.
+    7-day buffer) are excluded. Datasets within the safety limits are
+    kept intact and handled later by row-boundary chunking if the prompt
+    exceeds the model input budget.
 
     Args:
         artifact_key: Unique identifier for the artifact.
@@ -671,12 +709,29 @@ def prepare_artifact_data(
             ``domain``, and ``ips`` keys for populating prompt context.
         analysis_scope_id: Optional image/scope identifier for collision-safe
             analysis-input CSV output.
+        max_artifact_csv_bytes: Positive byte ceiling on the original CSV,
+            enforced before opening and throughout binary reads.
+        max_artifact_csv_rows: Positive ceiling on source data rows before
+            projection, filtering or deduplication. Oversized inputs fail
+            explicitly; they are not silently truncated.
 
     Returns:
         An :class:`ArtifactPrepResult` containing the rendered prompt,
         analysis-input CSV path, AI-visible columns, and canonical
         parser/data-prep metadata for downstream reports and exports.
+
+    Raises:
+        ValueError: If either safety limit is invalid or the CSV exceeds it.
     """
+    for name, value in (
+        ("max_artifact_csv_bytes", max_artifact_csv_bytes),
+        ("max_artifact_csv_rows", max_artifact_csv_rows),
+    ):
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise ValueError(f"analysis.{name} must be a positive integer.")
+    if csv_path.stat().st_size > max_artifact_csv_bytes:
+        raise _csv_limit_error("max_artifact_csv_bytes", max_artifact_csv_bytes)
+
     prompt_budget_tokens = ai_input_max_tokens if ai_input_max_tokens is not None else ai_max_tokens
     include_statistics = prompt_budget_tokens >= shortened_prompt_cutoff_tokens
     template = artifact_prompt_template if include_statistics else artifact_prompt_template_small_context
@@ -684,12 +739,18 @@ def prepare_artifact_data(
     rows: list[dict[str, str]] = []
     columns: list[str] = []
 
-    with csv_path.open("r", newline="", encoding="utf-8-sig", errors="replace") as handle:
+    with (
+        csv_path.open("rb") as source,
+        io.BufferedReader(_BoundedCsvReader(source, max_artifact_csv_bytes)) as bounded,
+        io.TextIOWrapper(bounded, newline="", encoding="utf-8-sig", errors="replace") as handle,
+    ):
         reader = csv.DictReader(handle)
         raw_columns = [str(c) for c in (reader.fieldnames or []) if c not in (None, "")]
         columns, column_renames = _analysis_visible_columns(raw_columns)
 
         for source_row_count, raw_row in enumerate(reader, start=1):
+            if source_row_count > max_artifact_csv_rows:
+                raise _csv_limit_error("max_artifact_csv_rows", max_artifact_csv_rows)
             normalized_raw = normalize_csv_row(raw_row, columns=raw_columns)
             row = {
                 column_renames.get(column, column): stringify_value(normalized_raw.get(column, ""))

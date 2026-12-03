@@ -52,6 +52,10 @@ def create_provider(config: dict[str, Any]) -> AIProvider:
 
     provider_name = str(ai_config.get("provider", "claude")).strip().lower()
 
+    from ..utils.privacy import enforce_provider_privacy
+
+    enforce_provider_privacy(config)
+
     if provider_name == "claude":
         return _create_claude_provider(ai_config)
 

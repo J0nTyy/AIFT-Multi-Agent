@@ -1,7 +1,7 @@
 """Tests for the root ``aift_mcp.py`` MCP server entry point.
 
-Covers transport selection, loopback-only Streamable HTTP defaults with the
-explicit remote opt-in, argparse/help/error output staying off stdout (the
+Covers transport selection, loopback-only Streamable HTTP with no remote
+override, argparse/help/error output staying off stdout (the
 stdio protocol channel), logging configuration, and clean reporting of
 startup failures including a missing optional MCP SDK.
 """
@@ -78,8 +78,8 @@ class TestAIFTMCPEntryPoint(unittest.TestCase):
             [("streamable-http", {"host": "127.0.0.1", "port": 8766})],
         )
 
-    def test_streamable_http_rejects_non_loopback_without_opt_in(self) -> None:
-        """HTTP mode should require explicit opt-in for remote binds."""
+    def test_streamable_http_rejects_non_loopback(self) -> None:
+        """HTTP mode cannot expose the unauthenticated server remotely."""
         with (
             patch("sys.stdout", new_callable=types.SimpleNamespace) as fake_stdout,
             patch("sys.stderr", new_callable=types.SimpleNamespace) as fake_stderr,
@@ -115,8 +115,8 @@ class TestAIFTMCPEntryPoint(unittest.TestCase):
         self.assertIn("invalid choice", stderr_text)
         self.assertIn("bogus", stderr_text)
 
-    def test_streamable_http_allows_remote_bind_with_opt_in(self) -> None:
-        """Explicit opt-in should allow non-loopback Streamable HTTP binds."""
+    def test_streamable_http_rejects_legacy_remote_override(self) -> None:
+        """The legacy flag must not bypass the local-only restriction."""
         calls: list[tuple[str, dict[str, object]]] = []
 
         with (
@@ -141,11 +141,8 @@ class TestAIFTMCPEntryPoint(unittest.TestCase):
                 ]
             )
 
-        self.assertEqual(exit_code, 0)
-        self.assertEqual(
-            calls,
-            [("streamable-http", {"host": "0.0.0.0", "port": 8765})],
-        )
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(calls, [])
 
     def test_build_and_run_server_invokes_stdio_on_fake_server(self) -> None:
         """The stdio runner should call FastMCP.run with transport only."""
@@ -245,7 +242,8 @@ class TestAIFTMCPEntryPoint(unittest.TestCase):
         stderr_text = "".join(call.args[0] for call in fake_stderr.write.call_args_list)
         self.assertIn("usage: ", stderr_text)
         self.assertIn("streamable-http", stderr_text)
-        self.assertIn("unsupported by default", stderr_text)
+        self.assertIn("local integrations only", stderr_text)
+        self.assertIn("Deprecated compatibility flag", stderr_text)
 
     def test_help_subprocess_exits_zero_and_keeps_stdout_clean(self) -> None:
         """The real help command should be cheap and protocol-clean."""

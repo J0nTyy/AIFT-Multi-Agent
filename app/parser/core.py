@@ -18,8 +18,9 @@ Key responsibilities:
   varying schemas, CSV headers are expanded dynamically and the file is
   rewritten once to ensure a consistent header row.
 * **Upstream patching** -- Importing this module applies the runtime
-  patches in :mod:`app.parser.dissect_patches` for known Dissect bugs
-  whose upstream fixes are not yet released.
+  safety restrictions and optional bug fixes in
+  :mod:`app.parser.dissect_patches`. Implicit ``.targetcfg.py`` files are
+  never loaded, including files alongside evidence or in ancestor paths.
 
 Attributes:
     logger: Module-level logger for parser diagnostics.

@@ -424,7 +424,7 @@ class TestSaveCasePrompt(unittest.TestCase):
         with TemporaryDirectory(prefix="aift-save-") as tmp_dir:
             fake_provider = FakeProvider()
             with patch("app.analyzer.core.create_provider", return_value=fake_provider):
-                analyzer = ForensicAnalyzer(case_dir=tmp_dir)
+                analyzer = ForensicAnalyzer(case_dir=tmp_dir, config={"security": {"save_analysis_prompts": True}})
             analyzer._save_case_prompt("test.md", "system", "user")
             prompt_path = Path(tmp_dir) / "prompts" / "test.md"
             self.assertTrue(prompt_path.exists())

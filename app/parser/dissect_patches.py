@@ -1,18 +1,23 @@
-"""Targeted runtime patches for known upstream Dissect bugs.
+"""Mandatory Dissect safety restrictions and optional upstream bug fixes.
 
-Each patch mirrors a fix that has already landed in the upstream
-``dissect.target`` repository but is not yet available in the stable
-release AIFT pins. Patches are written to be:
+The safety restriction is AIFT policy. Optional compatibility patches
+mirror fixes that have already landed in the upstream ``dissect.target``
+repository but are not yet available in the stable release AIFT pins.
+Those optional patches are written to be:
 
 * **Idempotent** -- applying a patch twice is a no-op.
 * **Self-retiring** -- a patch detects when the installed Dissect version
   already contains the upstream fix and does nothing, so upgrading
   ``dissect.target`` makes the patch dead code that can be deleted.
-* **Non-fatal** -- :func:`apply_dissect_patches` logs and swallows patch
+* **Non-fatal** -- :func:`apply_dissect_patches` logs and swallows bug-fix
   failures so a Dissect-internal restructure degrades to the original
   upstream bug instead of breaking all parsing.
 
 Current patches:
+
+* Implicit ``.targetcfg.py`` configuration loading is disabled before any
+  optional patch. This safety restriction is permanent and fails closed;
+  it is not subject to the non-fatal compatibility behavior below.
 
 * ``apply_tasks_trigger_padding_fix`` -- mirrors upstream commit
   ``761810f`` (fox-it/dissect.target PR #1780, merged 2026-06-10, not in
@@ -28,6 +33,8 @@ Attributes:
 from __future__ import annotations
 
 import logging
+
+from .dissect_safety import disable_implicit_target_config
 
 __all__ = ["apply_dissect_patches", "apply_tasks_trigger_padding_fix"]
 
@@ -82,12 +89,13 @@ def apply_tasks_trigger_padding_fix() -> bool:
 
 
 def apply_dissect_patches() -> None:
-    """Apply every known Dissect runtime patch, logging the outcome.
+    """Install mandatory safety restrictions, then optional bug fixes.
 
-    Safe to call multiple times. A patch that raises is logged as a
-    warning and skipped, leaving the original upstream behavior in
-    place rather than failing the caller.
+    Safe to call multiple times. Failure to disable implicit configuration
+    raises and prevents parsing. A compatibility patch that raises is
+    logged and skipped, leaving the original upstream bug in place.
     """
+    disable_implicit_target_config()
     try:
         if apply_tasks_trigger_padding_fix():
             logger.info(

@@ -164,6 +164,10 @@ def version_check() -> tuple[Response, int] | Response:
     """
     import json as _json
 
+    security = current_app.config.get("AIFT_CONFIG", {}).get("security", {})
+    if not security.get("check_for_updates", False) or security.get("local_only", False):
+        return success_response({"current": TOOL_VERSION, "update_available": False, "disabled": True})
+
     github_url = (
         "https://api.github.com/repos/FlipForensics/AIFT/releases/latest"
     )
@@ -261,7 +265,7 @@ def _allocate_case_directory(base_name: str) -> tuple[str, Path]:
         if candidate_dir.exists():
             continue
         try:
-            candidate_dir.mkdir(parents=True, exist_ok=False)
+            candidate_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
         except FileExistsError:
             continue
         return candidate, candidate_dir
@@ -406,6 +410,8 @@ def update_settings() -> Response | tuple[Response, int]:
 
         refreshed = load_config(config_path)
         current_app.config["AIFT_CONFIG"] = refreshed
+        upload_mb = refreshed.get("evidence", {}).get("large_file_threshold_mb", 1024)
+        current_app.config["MAX_CONTENT_LENGTH"] = int(upload_mb * 1024 * 1024) if upload_mb > 0 else None
         if changed_keys:
             LOGGER.info("Updated settings: %s", ", ".join(changed_keys))
             audit_config_change(changed_keys)

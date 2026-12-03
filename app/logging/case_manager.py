@@ -129,7 +129,7 @@ class CaseManager:
                 audit entries from one user session share the same ID.
         """
         self.cases_dir = Path(cases_dir).resolve()
-        self.cases_dir.mkdir(parents=True, exist_ok=True)
+        self.cases_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._session_id = session_id
 
     # ------------------------------------------------------------------
@@ -154,7 +154,7 @@ class CaseManager:
         case_id = str(uuid4())
         case_dir = self.cases_dir / case_id
 
-        case_dir.mkdir(parents=True, exist_ok=True)
+        case_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         (case_dir / "images").mkdir(exist_ok=True)
         (case_dir / "reports").mkdir(exist_ok=True)
 

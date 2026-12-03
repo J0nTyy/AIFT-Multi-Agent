@@ -1097,6 +1097,7 @@ def upload_and_request_via_responses_api(
 
         response_request: dict[str, Any] = {
             "model": model,
+            "store": False,
             "input": [
                 {"role": "system", "content": [{"type": "input_text", "text": system_prompt}]},
                 {"role": "user", "content": user_content},

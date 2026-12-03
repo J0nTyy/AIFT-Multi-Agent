@@ -46,6 +46,7 @@ from werkzeug.datastructures import FileStorage
 
 from app.utils.artifact_profiles import validate_analysis_date_range
 from app.automation import AUTOMATION_UPLOAD_ROOT_NAME
+from app.automation.errors import AutomationCapacityError, DEFAULT_MAX_CONCURRENT_RUNS
 from app.automation.engine import AutomationRequest, run_automation
 from app.automation.run_manager import (
     DEFAULT_RUN_TTL_SECONDS,
@@ -107,8 +108,16 @@ def _configured_run_ttl_seconds() -> int:
 
 
 def _sync_run_manager_ttl() -> None:
-    """Apply the current Flask config TTL to the shared REST run manager."""
+    """Apply the current Flask config retention and capacity to the manager."""
     ROUTE_RUN_MANAGER.ttl_seconds = _configured_run_ttl_seconds()
+    limit = DEFAULT_MAX_CONCURRENT_RUNS
+    if has_app_context():
+        config = current_app.config.get("AIFT_CONFIG", {})
+        automation = config.get("automation", {}) if isinstance(config, dict) else {}
+        value = automation.get("max_concurrent_runs") if isinstance(automation, dict) else None
+        if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 8:
+            limit = value
+    ROUTE_RUN_MANAGER.max_concurrent_runs = limit
 
 
 def _resolve_report_download_path(
@@ -523,7 +532,7 @@ def start_run() -> tuple[Response, int]:
     a status URL.
 
     Returns:
-        ``(Response, 202)`` on success, or an error tuple (400/409).
+        ``(Response, 202)`` on success, or an error tuple (400/409/429/500).
     """
     _cleanup_expired_runs()
 
@@ -575,9 +584,16 @@ def start_run() -> tuple[Response, int]:
             run_id=run_id,
             metadata={"_upload_dir": str(upload_dir) if upload_dir else ""},
         )
+    except AutomationCapacityError as exc:
+        _cleanup_upload_dir(upload_dir)
+        return error_response(str(exc), 429)
     except ValueError as exc:
         _cleanup_upload_dir(upload_dir)
         return error_response(str(exc), 409)
+    except Exception:
+        _cleanup_upload_dir(upload_dir)
+        LOGGER.exception("Unable to start automation worker")
+        return error_response("Unable to start automation worker. Please retry.", 500)
 
     return success_response(payload, 202)
 

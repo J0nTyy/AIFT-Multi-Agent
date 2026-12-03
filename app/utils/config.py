@@ -27,6 +27,8 @@ from __future__ import annotations
 import logging
 from copy import deepcopy
 import os
+import math
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -113,11 +115,17 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "host": "127.0.0.1",
     },
     "evidence": {
-        "large_file_threshold_mb": 0,
+        "large_file_threshold_mb": 1024,
         "intake_timeout_seconds": 7200,
+    },
+    "security": {
+        "local_only": False,
+        "check_for_updates": False,
+        "save_analysis_prompts": False,
     },
     "automation": {
         "run_retention_seconds": 86400,
+        "max_concurrent_runs": 2,
     },
     "analysis": {
         "ai_max_tokens": 128000,
@@ -126,6 +134,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "ai_response_max_tokens": 0,
         "citation_spot_check_limit": 20,
         "artifact_csv_row_limit": 0,
+        "max_artifact_csv_bytes": 67108864,
+        "max_artifact_csv_rows": 200000,
         "artifact_deduplication_enabled": True,
         "artifact_ai_columns_config_path": "config/artifact_ai_columns.yaml",
     },
@@ -296,6 +306,10 @@ def validate_config(config: dict[str, Any]) -> list[str]:
             errors.append(
                 f"server.host: must be a non-empty string, got {host!r}"
             )
+        else:
+            from ..web_security import is_loopback_host
+            if not is_loopback_host(host):
+                errors.append("server.host: only loopback addresses are supported; remote access is not authenticated.")
 
     # --- ai section ---
     ai = config.get("ai", {})
@@ -337,6 +351,10 @@ def validate_config(config: dict[str, Any]) -> list[str]:
     # --- analysis section ---
     analysis = config.get("analysis", {})
     if isinstance(analysis, dict):
+        for key, default in (("max_artifact_csv_bytes", 67108864), ("max_artifact_csv_rows", 200000)):
+            value = analysis.get(key, default)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                errors.append(f"analysis.{key}: must be a positive integer.")
         ai_max_tokens = analysis.get("ai_max_tokens")
         if not isinstance(ai_max_tokens, int) or ai_max_tokens <= 0:
             errors.append(
@@ -355,6 +373,9 @@ def validate_config(config: dict[str, Any]) -> list[str]:
     if not isinstance(automation, dict):
         errors.append("automation: expected a mapping")
     else:
+        max_runs = automation.get("max_concurrent_runs", 2)
+        if isinstance(max_runs, bool) or not isinstance(max_runs, int) or not 1 <= max_runs <= 8:
+            errors.append("automation.max_concurrent_runs: must be an integer between 1 and 8.")
         run_retention_seconds = automation.get("run_retention_seconds")
         if (
             not isinstance(run_retention_seconds, int)
@@ -370,10 +391,31 @@ def validate_config(config: dict[str, Any]) -> list[str]:
     evidence = config.get("evidence", {})
     if isinstance(evidence, dict):
         threshold = evidence.get("large_file_threshold_mb")
-        if not isinstance(threshold, (int, float)) or threshold < 0:
+        if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not math.isfinite(threshold) or threshold < 0:
             errors.append(
                 f"evidence.large_file_threshold_mb: must be a non-negative number (0 = unlimited), got {threshold!r}"
             )
+
+    security = config.get("security", {})
+    if not isinstance(security, dict):
+        errors.append("security: expected a mapping.")
+    else:
+        for key in ("local_only", "check_for_updates", "save_analysis_prompts"):
+            if not isinstance(security.get(key, False), bool):
+                errors.append(f"security.{key}: must be a boolean.")
+        if security.get("local_only") is True and isinstance(ai, dict):
+            from .privacy import enforce_provider_privacy, require_loopback_endpoint
+            team = ai.get("multi_agent", {})
+            try:
+                if isinstance(team, dict) and team.get("enabled") is True:
+                    agents = [team.get("coordinator", {}), *team.get("agents", [])] if isinstance(team.get("agents", []), list) else []
+                    if any(isinstance(agent, dict) and agent.get("provider") != "local" for agent in agents):
+                        raise ValueError("Local-only mode requires a local coordinator and every worker.")
+                    require_loopback_endpoint(ai.get("local", {}).get("base_url", "http://localhost:11434/v1"))
+                else:
+                    enforce_provider_privacy(config)
+            except (ValueError, AttributeError) as exc:
+                errors.append(f"security.local_only: {exc}")
 
     from ..analyzer.agent_config import validate_agent_config
 
@@ -453,10 +495,14 @@ def save_config(config: dict[str, Any], path: str | Path | None = None) -> None:
     config_path = Path(path) if path is not None else _default_config_path()
     config_path.parent.mkdir(parents=True, exist_ok=True)
 
-    tmp_path = config_path.with_suffix(".yaml.tmp")
+    # Unique, exclusive temporary file avoids following a predictable .tmp
+    # symlink. mkstemp uses owner-only permissions on POSIX before any key is
+    # written; atomic replacement also tightens an older permissive config.
+    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{config_path.name}.", suffix=".tmp", dir=config_path.parent)
+    tmp_path = Path(temporary_name)
     replaced = False
     try:
-        with tmp_path.open("w", encoding="utf-8") as file:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
             yaml.safe_dump(config, file, sort_keys=False)
         tmp_path.replace(config_path)
         replaced = True

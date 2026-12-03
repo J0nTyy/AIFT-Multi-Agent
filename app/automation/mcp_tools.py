@@ -24,6 +24,7 @@ import logging
 from importlib import metadata
 from typing import Any
 
+from app.automation.errors import AutomationCapacityError
 from app.automation.mcp_payloads import (
     _error,
     _ok,
@@ -236,6 +237,11 @@ def _start_triage_payload(
             ),
             "percentage": 0.0,
         })
+    except AutomationCapacityError as exc:
+        return _error(
+            str(exc),
+            extra={"run_id": "", "status": "busy", "status_code": 429},
+        )
     except (FileNotFoundError, ValueError) as exc:
         return _error(
             str(exc),
